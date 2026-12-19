@@ -18,8 +18,12 @@
       align-items: center; justify-content: center; text-align: center; padding: 24px; }
     #offline.show { display: flex; }
     #offline img { width: 96px; height: 96px; border-radius: 50%; display: block; margin: 0 auto 14px; }
-    #offline button { margin-top: 16px; padding: 12px 20px; border-radius: 10px; border: 0;
+    #offline button, #alerts-btn { margin-top: 16px; padding: 12px 20px; border-radius: 10px; border: 0;
       background: #E64205; color: #fff; font-size: 1rem; }
+    #alerts-bar { display: none; position: fixed; left: 0; right: 0; top: 0; padding: 8px 12px;
+      background: #1F3F8A; color: #fff; align-items: center; justify-content: space-between; gap: 8px; font-size: .9rem; z-index: 5; }
+    #alerts-bar.show { display: flex; }
+    #alerts-btn { margin: 0; padding: 8px 12px; font-size: .9rem; }
     @media (prefers-color-scheme: dark) {
       #app { background: #121722; }
       #offline { background: #121722; color: #eef1f8; }
@@ -27,8 +31,14 @@
   </style>
 </head>
 <body>
-  <!-- Replace APPS_SCRIPT_URL with the web app URL from Deploy > Manage deployments (ends in /exec). -->
+  <!-- APPS_SCRIPT_URL is the web app address (ends in /exec). Keep it as set. -->
   <iframe id="app" title="Master Bubbles Laundry" allow="clipboard-write; web-share" src="about:blank"></iframe>
+
+  <div id="alerts-bar" role="region" aria-label="Alerts">
+    <span>Turn on alerts for payments and orders?</span>
+    <button type="button" id="alerts-btn">Turn on</button>
+  </div>
+
   <div id="offline" role="status">
     <div>
       <img src="icons/icon-192.png" alt="">
@@ -37,11 +47,22 @@
       <button type="button" id="retry">Try again</button>
     </div>
   </div>
+
+  <!-- OneSignal push (Typical Site). The App ID is public; the REST key stays in Apps Script. -->
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+  <script>
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    OneSignalDeferred.push(function (OneSignal) {
+      OneSignal.init({ appId: '4a00bc6a-82bb-4309-a1fd-b4212ab4f9f7' });
+    });
+  </script>
+
   <script>
     (function () {
       var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwMIZi8pspgGMQkrZFRnr1yrmUweipsACtQxGa16DjxOUFNIj410kgPKSamQZulZxADcQ/exec';
       var frame = document.getElementById('app');
       var offline = document.getElementById('offline');
+      var bar = document.getElementById('alerts-bar');
 
       function load() {
         if (!navigator.onLine) { offline.classList.add('show'); return; }
@@ -53,11 +74,20 @@
       document.getElementById('retry').addEventListener('click', function () {
         frame.src = APPS_SCRIPT_URL; load();
       });
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js'); });
+
+      // Alerts prompt: shown until the phone has answered the permission question.
+      function showAlertsBar() {
+        if ('Notification' in window && Notification.permission === 'default') bar.classList.add('show');
       }
-      // Sign-in bridge: the app inside the frame asks for the saved sign-in token and sends back new or cleared ones.
-      // Only messages from this frame and from Google's own origins are answered.
+      document.getElementById('alerts-btn').addEventListener('click', function () {
+        OneSignalDeferred.push(function (OneSignal) {
+          OneSignal.Notifications.requestPermission().then(function () { bar.classList.remove('show'); });
+        });
+      });
+      showAlertsBar();
+
+      // Sign-in bridge and owner tag: the app inside the frame asks for the saved token and says whether the
+      // signed-in user is the owner. Only messages from this frame and from Google's origins are answered.
       var TOKEN_KEY = 'mb_session_token';
       var GOOGLE_ORIGIN = /^https:\/\/([a-z0-9-]+\.)?googleusercontent\.com$|^https:\/\/script\.google\.com$/;
       window.addEventListener('message', function (e) {
@@ -70,9 +100,15 @@
             localStorage.setItem(TOKEN_KEY, d.token);
           } else if (d.mb === 'clear-token') {
             localStorage.removeItem(TOKEN_KEY);
+          } else if (d.mb === 'owner') {
+            OneSignalDeferred.push(function (OneSignal) {
+              if (d.isOwner) OneSignal.User.addTag('role', 'owner');
+              else OneSignal.User.removeTag('role');
+            });
           }
         } catch (err) { /* storage blocked: the app falls back to its own storage */ }
       });
+
       load();
     })();
   </script>
