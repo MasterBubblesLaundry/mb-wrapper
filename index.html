@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Master Bubbles Laundry</title>
+  <meta name="theme-color" content="#1F3F8A">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Master Bubbles">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <style>
+    html, body { height: 100%; margin: 0; background: #1F3F8A; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+    #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #f4f6fb; }
+    #offline { display: none; position: fixed; inset: 0; background: #f4f6fb; color: #1d2433;
+      align-items: center; justify-content: center; text-align: center; padding: 24px; }
+    #offline.show { display: flex; }
+    #offline img { width: 96px; height: 96px; border-radius: 50%; display: block; margin: 0 auto 14px; }
+    #offline button { margin-top: 16px; padding: 12px 20px; border-radius: 10px; border: 0;
+      background: #E64205; color: #fff; font-size: 1rem; }
+    @media (prefers-color-scheme: dark) {
+      #app { background: #121722; }
+      #offline { background: #121722; color: #eef1f8; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Replace APPS_SCRIPT_URL with the web app URL from Deploy > Manage deployments (ends in /exec). -->
+  <iframe id="app" title="Master Bubbles Laundry" allow="clipboard-write; web-share" src="about:blank"></iframe>
+  <div id="offline" role="status">
+    <div>
+      <img src="icons/icon-192.png" alt="">
+      <strong>No internet connection</strong>
+      <p>Master Bubbles needs internet to load orders and payments. Connect and try again.</p>
+      <button type="button" id="retry">Try again</button>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwMIZi8pspgGMQkrZFRnr1yrmUweipsACtQxGa16DjxOUFNIj410kgPKSamQZulZxADcQ/exec';
+      var frame = document.getElementById('app');
+      var offline = document.getElementById('offline');
+
+      function load() {
+        if (!navigator.onLine) { offline.classList.add('show'); return; }
+        offline.classList.remove('show');
+        if (frame.getAttribute('src') === 'about:blank') frame.src = APPS_SCRIPT_URL;
+      }
+      window.addEventListener('online', load);
+      window.addEventListener('offline', function () { offline.classList.add('show'); });
+      document.getElementById('retry').addEventListener('click', function () {
+        frame.src = APPS_SCRIPT_URL; load();
+      });
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js'); });
+      }
+      load();
+    })();
+  </script>
+</body>
+</html>
