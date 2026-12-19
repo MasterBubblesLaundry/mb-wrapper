@@ -35,7 +35,7 @@
   <iframe id="app" title="Master Bubbles Laundry" allow="clipboard-write; web-share" src="about:blank"></iframe>
 
   <div id="alerts-bar" role="region" aria-label="Alerts">
-    <span>Turn on alerts for payments and orders?</span>
+    <span id="alerts-msg">Turn on alerts for payments and orders?</span>
     <button type="button" id="alerts-btn">Turn on</button>
   </div>
 
@@ -53,6 +53,7 @@
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     OneSignalDeferred.push(function (OneSignal) {
+      window.osReady = OneSignal;
       OneSignal.init({ appId: '4a00bc6a-82bb-4309-a1fd-b4212ab4f9f7' });
     });
   </script>
@@ -79,10 +80,30 @@
       function showAlertsBar() {
         if ('Notification' in window && Notification.permission === 'default') bar.classList.add('show');
       }
+      // Asks the phone directly (this works from the home-screen app), then turns on OneSignal if it loaded.
+      var msg = document.getElementById('alerts-msg');
+      function say(t) { msg.textContent = t; }
+      function afterAnswer(perm) {
+        if (perm === 'granted') {
+          say('Alerts are on.');
+          if (window.osReady) { try { window.osReady.User.PushSubscription.optIn(); } catch (e) { /* ignore */ } }
+          setTimeout(function () { bar.classList.remove('show'); }, 2000);
+        } else if (perm === 'denied') {
+          say('Alerts are blocked. Turn them on in iPhone Settings > Notifications > Master Bubbles.');
+        } else {
+          say('No answer. Tap Turn on to try again.');
+        }
+      }
       document.getElementById('alerts-btn').addEventListener('click', function () {
-        OneSignalDeferred.push(function (OneSignal) {
-          OneSignal.Notifications.requestPermission().then(function () { bar.classList.remove('show'); });
-        });
+        say('Asking your phone...');
+        if (!('Notification' in window)) { say('This phone cannot show alerts from this app.'); return; }
+        try {
+          var r = Notification.requestPermission(afterAnswer);
+          if (r && r.then) r.then(afterAnswer);
+        } catch (e) { say('Could not ask for alerts: ' + e.message); }
+        setTimeout(function () {
+          if (!window.osReady) say('The alerts service did not load. Check the internet connection and try again.');
+        }, 6000);
       });
       showAlertsBar();
 
