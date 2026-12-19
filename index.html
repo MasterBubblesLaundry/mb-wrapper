@@ -56,6 +56,23 @@
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js'); });
       }
+      // Sign-in bridge: the app inside the frame asks for the saved sign-in token and sends back new or cleared ones.
+      // Only messages from this frame and from Google's own origins are answered.
+      var TOKEN_KEY = 'mb_session_token';
+      var GOOGLE_ORIGIN = /^https:\/\/([a-z0-9-]+\.)?googleusercontent\.com$|^https:\/\/script\.google\.com$/;
+      window.addEventListener('message', function (e) {
+        if (e.source !== frame.contentWindow || !GOOGLE_ORIGIN.test(e.origin)) return;
+        var d = e.data || {};
+        try {
+          if (d.mb === 'get-token') {
+            e.source.postMessage({ mb: 'token', token: localStorage.getItem(TOKEN_KEY) || '' }, e.origin);
+          } else if (d.mb === 'save-token' && typeof d.token === 'string') {
+            localStorage.setItem(TOKEN_KEY, d.token);
+          } else if (d.mb === 'clear-token') {
+            localStorage.removeItem(TOKEN_KEY);
+          }
+        } catch (err) { /* storage blocked: the app falls back to its own storage */ }
+      });
       load();
     })();
   </script>
