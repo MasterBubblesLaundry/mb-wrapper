@@ -80,9 +80,13 @@
       });
 
       // Alerts prompt: shown until the phone has answered the permission question.
-      // Shown until the phone is subscribed (not only until permission is answered), so it can be tried again.
-      function showAlertsBar() {
-        if ('Notification' in window && Notification.permission !== 'denied') bar.classList.add('show');
+      // Shown only on the owner's phone, and only until that phone is subscribed. Staff never see it.
+      function setAlertsBar(isOwner) {
+        OneSignalDeferred.push(function (OneSignal) {
+          var subscribed = !!(OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optedIn);
+          var show = isOwner && !subscribed && 'Notification' in window && Notification.permission !== 'denied';
+          bar.classList.toggle('show', show);
+        });
       }
       // Asks the phone directly (this works from the home-screen app), then turns on OneSignal if it loaded.
       var msg = document.getElementById('alerts-msg');
@@ -109,7 +113,6 @@
           if (!window.osReady) say('The alerts service did not load. Check the internet connection and try again.');
         }, 6000);
       });
-      showAlertsBar();
 
       // Sign-in bridge and owner tag: the app inside the frame asks for the saved token and says whether the
       // signed-in user is the owner. Only messages from this frame and from Google's origins are answered.
@@ -126,10 +129,7 @@
           } else if (d.mb === 'clear-token') {
             localStorage.removeItem(TOKEN_KEY);
           } else if (d.mb === 'owner') {
-            OneSignalDeferred.push(function (OneSignal) {
-              if (d.isOwner) OneSignal.User.addTag('role', 'owner');
-              else OneSignal.User.removeTag('role');
-            });
+            setAlertsBar(d.isOwner === true);
           }
         } catch (err) { /* storage blocked: the app falls back to its own storage */ }
       });
